@@ -32,5 +32,5 @@ Move or remove tiles in **Settings**. Removing a tile keeps its items: add the t
 - Everything you add stays on that phone. Nobody else sees it, and it doesn't move across to a new phone.
 - Keep it on the Home Screen. On iPhone, a site in an ordinary Safari tab can have its saved data cleared if it goes unused for a while. A Home Screen app keeps it.
 - Hub2 saves under its own name, so it never mixes with the Hub on the same phone.
-- Fuel needs the Hub helper 1.1 or newer, which gives diesel prices without the SharedRota sign-in (Hub2 has no sign-in). Until then, the tile says fuel prices aren't switched on yet.
+- Fuel comes from the Hub helper on the droplet, which only gives diesel prices to someone signed in with SharedRota. Hub2 has no sign-in, so for now the Fuel tile says fuel prices aren't switched on yet.
 - Weather is from Open-Meteo, which is free and needs no key.
