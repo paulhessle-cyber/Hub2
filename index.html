@@ -104,7 +104,7 @@ button:disabled { cursor: default; }
   all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 10px;
   width: 100%; padding: 16px; cursor: pointer; border-radius: inherit; -webkit-tap-highlight-color: transparent;
 }
-.head:focus-visible, .tab:focus-visible, .pick:focus-visible, .mi:focus-visible, .itxt:focus-visible, .rowbtn:focus-visible, .addmore:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+.head:focus-visible, .tab:focus-visible, .pick:focus-visible, .mi:focus-visible, .itxt:focus-visible, .rowbtn:focus-visible, .addmore:focus-visible, .seg button:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
 .chev { flex: none; width: 16px; height: 16px; color: var(--ink-2); transition: transform .35s var(--ease); }
 .open > .head .chev, .active > .head .chev { transform: rotate(90deg); }
 .tile.active { box-shadow: 0 18px 36px -16px rgba(4,8,30,.65), inset 0 1px 0 rgba(255,255,255,.55), inset 0 0 0 1.5px color-mix(in srgb, var(--tint) 75%, #fff); }
@@ -182,6 +182,12 @@ button:disabled { cursor: default; }
 .dayb .t { font: 650 17px var(--font-num); }
 .dayb .t span { color: var(--ink-2); font-weight: 500; }
 .dayb .r { font-size: 12px; color: var(--ink-2); }
+
+/* petrol or diesel switch */
+.fueltop { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.seg { display: inline-flex; background: rgba(255,255,255,.12); border: 1px solid rgba(255,255,255,.18); border-radius: 999px; padding: 3px; }
+.seg button { border: 0; background: none; border-radius: 999px; padding: 7px 18px; font-size: 15px; font-weight: 650; color: var(--ink-2); }
+.seg button.on { background: rgba(255,255,255,.92); color: #13204A; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
 
 /* full-width tiles with a header row (birthdays, appointments) */
 .t-col .head { flex-direction: column; align-items: stretch; gap: 12px; padding: 16px 14px 14px; }
@@ -467,12 +473,15 @@ body.setup .wrap, body.setup .tabbar { visibility: hidden; }
   <section class="tile glass" data-key="fuel" style="--tint: var(--t-fuel)">
     <button class="head" type="button" aria-expanded="false">
       <span class="ico"><i data-i="fuel"></i></span>
-      <span class="txt"><span class="ttl">Diesel nearby</span><span class="val" id="fuelVal">–</span><span class="sub" id="fuelSub">Loading…</span></span>
+      <span class="txt"><span class="ttl" id="fuelTtl">Diesel nearby</span><span class="val" id="fuelVal">–</span><span class="sub" id="fuelSub">Loading…</span></span>
       <i data-i="chev" class="chev"></i>
     </button>
     <div class="more"><div class="in"><div class="pad"></div></div></div>
   </section>
-  <div class="detail" data-key="fuel"><div id="fuelBody"><div class="empty">Loading…</div></div></div>
+  <div class="detail" data-key="fuel">
+    <div class="fueltop"><div class="seg" id="fuelSeg" role="group" aria-label="Fuel"></div></div>
+    <div id="fuelBody"><div class="empty">Loading…</div></div>
+  </div>
 
   <section class="tile glass" data-key="todo" style="--tint: var(--t-todo)">
     <button class="head" type="button" aria-expanded="false">
@@ -584,8 +593,8 @@ body.setup .wrap, body.setup .tabbar { visibility: hidden; }
 
 <script>
 "use strict";
-const VERSION = "1.0";
-const API = "https://hub.screaminge.co.uk";   // the Hub helper on the droplet (diesel prices)
+const VERSION = "2.0";
+const API = "https://hub2.screaminge.co.uk";  // Hub2's own helper on the droplet (petrol and diesel prices)
 const RADIUS_MILES = 2;
 const DAYS = 3;                                  // today and the next two days
 const STORE = "hub2:";                           // keeps Hub2's saved things apart from the Hub on the same phone
@@ -872,7 +881,7 @@ $("toastUndo").addEventListener("click", () => { const u = toastUndo; hideToast(
 /* ---------- tiles: which ones are on the page, and in what order ---------- */
 const TILE_INFO = {
   weather: { label: "Weather", blurb: "The forecast where you are", icon: "cloudsun", size: "full" },
-  fuel: { label: "Fuel", blurb: "Cheapest diesel within " + RADIUS_MILES + " miles", icon: "fuel", size: "half" },
+  fuel: { label: "Fuel", blurb: "Cheapest petrol or diesel within " + RADIUS_MILES + " miles", icon: "fuel", size: "half" },
   todo: { label: "To do list", blurb: "Things to get done", icon: "list", size: "half" },
   shop: { label: "Shopping list", blurb: "Things to buy", icon: "basket", size: "half" },
   bday: { label: "Birthdays", blurb: "Ages, and who's coming up", icon: "cake", size: "full" },
@@ -1331,47 +1340,73 @@ function renderWeather(w, d) {
   setSunTimes(dl.sunrise[0], dl.sunset[0]);
 }
 
-/* ---------- fuel: diesel within 2 miles, from the Hub helper on the droplet ---------- */
+/* ---------- fuel: petrol or diesel within 2 miles, from Hub2's own helper on the droplet ---------- */
+const FUELS = { petrol: "Petrol", diesel: "Diesel" };
+let fuelType = lsGet("fuelType", "diesel");     // remembered on this phone
+if (!FUELS[fuelType]) fuelType = "diesel";
+let fuelData = null;                             // the helper's last answer has both, so switching is instant
 function prettyName(s) {
   return String(s).toLowerCase().replace(/\b([a-z])/g, (m) => m.toUpperCase())
     .replace(/\b(Bp|Mfg|Esso|Pfs|Uk)\b/g, (m) => m.toUpperCase()).replace(/ - Petrol Filling Station$/i, "");
 }
+function renderFuelSeg() {
+  $("fuelTtl").textContent = FUELS[fuelType] + " nearby";
+  $("fuelSeg").replaceChildren(...Object.keys(FUELS).map((k) => el("button", {
+    type: "button", class: k === fuelType ? "on" : "", text: FUELS[k], "aria-pressed": k === fuelType ? "true" : "false",
+    onclick: () => setFuelType(k),
+  })));
+}
+function setFuelType(k) {
+  if (k === fuelType || !FUELS[k]) return;
+  fuelType = k;
+  lsSet("fuelType", k);
+  renderFuelSeg();
+  if (fuelData) renderFuel(fuelData);
+}
 function fuelError(e) {
-  if (e && (e.status === 401 || e.status === 403)) return "Fuel prices aren't switched on for this Hub yet.";
   if (e && e.name === "AbortError") return "The fuel price service took too long to answer. Tap refresh to try again.";
   if (e && e.status) return "The fuel price service had a problem (error " + e.status + "). Tap refresh to try again.";
-  return "Couldn't reach the fuel price service. Check your signal and tap refresh.";
+  return "Couldn't reach the fuel price service just now. Tap refresh to try again.";
 }
 async function loadFuel(w) {
   try {
-    const d = await getJSON(API + "/api/diesel?lat=" + w.lat + "&lon=" + w.lon + "&miles=" + RADIUS_MILES);
+    const d = await getJSON(API + "/api/fuel?lat=" + w.lat + "&lon=" + w.lon + "&miles=" + RADIUS_MILES);
+    fuelData = d;
     renderFuel(d);
   } catch (e) {
+    fuelData = null;
     $("fuelVal").textContent = "–"; $("fuelSub").textContent = "Unavailable";
     msg("fuelBody", fuelError(e), "err");
   }
 }
 function renderFuel(d) {
   const short = (v, s) => { $("fuelVal").textContent = v; $("fuelSub").textContent = s; };
+  const word = fuelType === "petrol" ? "petrol" : "diesel";
   if (d.status === "not_configured") { short("–", "Not set up"); return msg("fuelBody", "Fuel prices aren't switched on yet."); }
   if (d.status === "loading") { short("…", "Downloading"); return msg("fuelBody", "The latest prices are still downloading. Try again in a minute."); }
   if (d.status === "error") { short("–", "Unavailable"); return msg("fuelBody", "Fuel Finder isn't answering right now. Try again later.", "err"); }
-  const list = d.stations || [];
-  if (!list.length) { short("–", "None within " + RADIUS_MILES + " mi"); return msg("fuelBody", "No forecourts with diesel prices within " + RADIUS_MILES + " miles."); }
+  /* every forecourt that sells the chosen fuel, cheapest first, then nearest */
+  const list = (d.stations || []).filter((s) => s[fuelType] && s[fuelType].price)
+    .sort((a, b) => a[fuelType].price - b[fuelType].price || a.miles - b.miles);
+  if (!list.length) { short("–", "None within " + RADIUS_MILES + " mi"); return msg("fuelBody", "No forecourts with " + word + " prices within " + RADIUS_MILES + " miles."); }
   const c = list[0];
-  short(c.price.toFixed(1) + "p", prettyName(c.brand || c.name) + ", " + c.miles + " mi");
+  short(c[fuelType].price.toFixed(1) + "p", prettyName(c.brand || c.name) + ", " + c.miles + " mi");
   const rows = el("ul", { class: "rows" }, list.map((s, i) => {
+    const p = s[fuelType];
     const nm = prettyName(s.name || s.brand || "Forecourt");
     const brand = s.brand && !nm.toLowerCase().includes(s.brand.toLowerCase()) ? prettyName(s.brand) + ", " : "";
+    const grade = fuelType === "petrol" && p.grade === "E5" ? ", super unleaded (E5) only" : "";
     const maps = "https://maps.apple.com/?daddr=" + s.lat + "," + s.lon + "&q=" + encodeURIComponent(nm);
-    const upd = s.updated ? Date.parse(s.updated) : NaN;
+    const upd = p.updated ? Date.parse(p.updated) : NaN;
     return el("li", { class: i === 0 && list.length > 1 ? "cheapest" : "" }, el("a", { class: "rowlink", href: maps, target: "_blank", rel: "noopener" }, [
-      el("span", { class: "main" }, [el("span", { class: "title", text: nm }), el("span", { class: "meta", text: brand + s.miles + " mi" + (s.postcode ? ", " + s.postcode : "") })]),
-      el("span", { class: "price" }, [s.price.toFixed(1) + "p", el("small", { text: isNaN(upd) ? "" : "changed " + ago(upd) })]),
+      el("span", { class: "main" }, [el("span", { class: "title", text: nm }), el("span", { class: "meta", text: brand + s.miles + " mi" + (s.postcode ? ", " + s.postcode : "") + grade })]),
+      el("span", { class: "price" }, [p.price.toFixed(1) + "p", el("small", { text: isNaN(upd) ? "" : "changed " + ago(upd) })]),
     ]));
   }));
-  fill("fuelBody", [rows, el("div", { class: "foot", text: "Every forecourt within " + RADIUS_MILES + " miles, cheapest first. Prices from the GOV.UK Fuel Finder scheme, checked " + ago(d.pricesAt) + (d.stale ? " (may be out of date)" : "") + ". Tap one for directions." })]);
+  const what = fuelType === "petrol" ? "Petrol is standard unleaded (E10) unless it says otherwise. " : "";
+  fill("fuelBody", [rows, el("div", { class: "foot", text: "Every forecourt within " + RADIUS_MILES + " miles, cheapest first. " + what + "Prices from the GOV.UK Fuel Finder scheme, checked " + ago(d.pricesAt) + (d.stale ? " (may be out of date)" : "") + ". Tap one for directions." })]);
 }
+renderFuelSeg();
 
 /* ---------- to do and shopping lists (kept on this phone) ---------- */
 function makeList(cfg) {
@@ -1713,7 +1748,7 @@ async function loadPlaceData() {
   if (!w) {
     $("wxPlace").textContent = "No location"; $("wxCond").textContent = "Pick a place in Places";
     $("fuelVal").textContent = "–"; $("fuelSub").textContent = "Pick a place";
-    msg("weatherBody", "Pick a place in Places to see the forecast."); msg("fuelBody", "Pick a place in Places to see diesel prices.");
+    msg("weatherBody", "Pick a place in Places to see the forecast."); msg("fuelBody", "Pick a place in Places to see fuel prices.");
     return;
   }
   where = w;
