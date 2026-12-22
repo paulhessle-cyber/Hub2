@@ -226,7 +226,7 @@ button:disabled { cursor: default; }
 .alert-red .nextbox .wh { color: rgba(255,255,255,.88); }
 
 /* surf detail */
-.surftop { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.surftop { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
 .rate { font-size: 13px; font-weight: 800; padding: 5px 11px; border-radius: 10px; color: #fff; background: var(--rc); white-space: nowrap; }
 .surfhead { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 14px; color: var(--ink-2); }
 .surfhead b { color: #fff; }
@@ -250,6 +250,15 @@ button:disabled { cursor: default; }
 
 .ttl small { font-size: 13px; font-weight: 600; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; }
 .sub .stars { font-size: 12px; letter-spacing: 0; margin-right: 4px; }
+
+.beachchips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1; min-width: 0; }
+.beachchips button { border: 0; border-radius: 999px; padding: 7px 14px; font-size: 14px; font-weight: 650; color: var(--ink-2); background: rgba(255,255,255,.12); box-shadow: inset 0 0 0 1px rgba(255,255,255,.2); }
+.beachchips button.on { background: rgba(255,255,255,.92); color: #13204A; box-shadow: 0 2px 8px rgba(0,0,0,.18); }
+.beachadd { display: grid; gap: 6px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.beachadd .hint { margin: 0; }
+.beachadd .hint:empty { display: none; }
+.linkbtn { justify-self: start; border: 0; background: none; color: var(--ink-3); font-size: 13px; font-weight: 650; padding: 4px 0; display: inline-flex; align-items: center; gap: 5px; }
+.linkbtn svg { width: 15px; height: 15px; }
 
 /* joke of the day */
 .joke { font-size: 17px; line-height: 1.4; font-weight: 600; text-wrap: pretty; padding: 0 2px; }
@@ -646,7 +655,7 @@ body.setup .wrap, body.setup .tabbar { visibility: hidden; }
 
 <script>
 "use strict";
-const VERSION = "4.0";
+const VERSION = "5.0";
 const API = "https://hub2.screaminge.co.uk";  // Hub2's own helper on the droplet (petrol and diesel prices)
 const RADIUS_MILES = 2;
 const DAYS = 3;                                  // today and the next two days
@@ -936,7 +945,7 @@ $("toastUndo").addEventListener("click", () => { const u = toastUndo; hideToast(
 /* ---------- tiles: which ones are on the page, and in what order ---------- */
 const TILE_INFO = {
   weather: { label: "Weather", blurb: "The forecast where you are", icon: "cloudsun", size: "full" },
-  surf: { label: "Surf", blurb: "North Bay and Cayton Bay, rated in stars", icon: "wave", size: "half" },
+  surf: { label: "Surf", blurb: "Any British beach, rated in stars", icon: "wave", size: "half" },
   fuel: { label: "Fuel", blurb: "Cheapest petrol or diesel within " + RADIUS_MILES + " miles", icon: "fuel", size: "half" },
   todo: { label: "To do list", blurb: "Things to get done", icon: "list", size: "half" },
   shop: { label: "Shopping list", blurb: "Things to buy", icon: "basket", size: "half" },
@@ -1792,15 +1801,58 @@ $("apptForm").addEventListener("submit", (e) => {
 
 /* ---------- surf: Swell Otter first, Open-Meteo as backup ---------- */
 /* face = compass direction you look out to sea (offshore wind blows from face + 180) */
-const SPOTS = {
-  north: { name: "North Bay", short: "North Bay", so: "scarborough", lat: 54.2905, lon: -0.3965, seaLat: 54.293, seaLon: -0.385, face: 70 },
-  cayton: { name: "Cayton Bay", short: "Cayton", so: "cayton", lat: 54.2365, lon: -0.3620, seaLat: 54.240, seaLon: -0.350, face: 40 },
-};
 const SURF_SLOTS = [9, 12, 15];
 const SO_API = "https://swellotter.com/api/v1";
 const KN_TO_MPH = 1.15078;
-let spot = lsGet("spot", "north");
-if (!SPOTS[spot]) spot = "north";
+/* Favourite beaches, kept on this phone. id is Swell Otter's name for the break; face is the way you look out to sea
+   (used to rate the wind for the Open-Meteo backup); seaLat/seaLon is a point just offshore for the wave model. */
+const DEFAULT_BEACHES = [
+  { id: "scarborough", name: "North Bay", region: "Yorkshire", lat: 54.2905, lon: -0.3965, seaLat: 54.293, seaLon: -0.385, face: 70 },
+  { id: "cayton", name: "Cayton Bay", region: "Yorkshire", lat: 54.2365, lon: -0.3620, seaLat: 54.240, seaLon: -0.350, face: 40 },
+];
+/* used only if Swell Otter's full list can't be loaded */
+const SPARE_BEACHES = [
+  { id: "fistral", name: "Fistral", region: "Cornwall", lat: 50.418, lon: -5.100, offshoreWind: "SE" },
+  { id: "porthleven", name: "Porthleven", region: "Cornwall", lat: 50.083, lon: -5.317, offshoreWind: "NE" },
+  { id: "croyde", name: "Croyde", region: "Devon", lat: 51.131, lon: -4.240, offshoreWind: "E" },
+  { id: "freshwest", name: "Freshwater West", region: "Pembrokeshire", lat: 51.655, lon: -5.060, offshoreWind: "E" },
+  { id: "thurso", name: "Thurso East", region: "Caithness", lat: 58.597, lon: -3.505, offshoreWind: "S" },
+];
+const BRITISH = ["England", "Scotland", "Wales", "Northern Ireland", "Channel Islands", "Jersey", "Guernsey", "Isle of Man", "United Kingdom", "UK"];
+let beaches = lsGet("beaches", null);
+if (!Array.isArray(beaches) || !beaches.length || !beaches.every((x) => x && x.id && x.name)) beaches = DEFAULT_BEACHES.slice();
+let spot = lsGet("spot", "scarborough");
+if (spot === "north") spot = "scarborough";           // from Hub2 4.0
+if (!beaches.some((x) => x.id === spot)) spot = beaches[0].id;
+function curBeach() { return beaches.find((x) => x.id === spot) || beaches[0]; }
+function saveBeaches() { lsSet("beaches", beaches); lsSet("spot", spot); }
+/* turn an entry from Swell Otter's list into a beach */
+function beachFrom(x) {
+  const off = COMPASS_DEG[String(x.offshoreWind || "").toUpperCase()];
+  const face = off === undefined ? 90 : (off + 180) % 360, r = face * Math.PI / 180;
+  return { id: String(x.id), name: String(x.name).slice(0, 40), region: String(x.region || x.country || "Other").slice(0, 40),
+    lat: +x.lat, lon: +x.lon, face, seaLat: +(+x.lat + 0.02 * Math.cos(r)).toFixed(4), seaLon: +(+x.lon + 0.02 * Math.sin(r) / Math.cos(x.lat * Math.PI / 180)).toFixed(4) };
+}
+/* Swell Otter's list of breaks, trimmed and kept on the phone for a week */
+let catalogue = null;
+async function loadCatalogue() {
+  if (catalogue) return catalogue;
+  const hit = lsGet("beachlist", null);
+  if (hit && Array.isArray(hit.list) && hit.list.length && Date.now() - hit.at < 7 * 86400000) return (catalogue = hit.list);
+  try {
+    const d = await getJSON("https://swellotter.com/spots.json");
+    let list = (d.spots || []).filter((x) => x && x.id && x.name && isFinite(+x.lat) && isFinite(+x.lon));
+    const uk = list.filter((x) => BRITISH.includes(x.country));
+    if (uk.length) list = uk;
+    if (!list.length) throw new Error("empty");
+    catalogue = list.map(beachFrom).sort((x, y) => x.region.localeCompare(y.region) || x.name.localeCompare(y.name));
+    lsSet("beachlist", { at: Date.now(), list: catalogue });
+  } catch (e) {
+    catalogue = SPARE_BEACHES.map(beachFrom);
+    catalogue.spare = true;
+  }
+  return catalogue;
+}
 const COMPASS = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
 function compass(deg) { return COMPASS[Math.round(((deg % 360) + 360) % 360 / 22.5) % 16]; }
 const COMPASS_DEG = Object.fromEntries(COMPASS.map((c, i) => [c, i * 22.5]));
@@ -1835,8 +1887,8 @@ async function cachedJSON(url, maxAgeMs) {
 }
 async function surfFromSwellOtter(sp) {
   const [fc, td] = await Promise.all([
-    cachedJSON(SO_API + "/forecast/" + sp.so + "?days=2&hourly=true&step=1", 30 * 60000),
-    cachedJSON(SO_API + "/tides/" + sp.so + "?days=2", 6 * 3600000).catch(() => null),
+    cachedJSON(SO_API + "/forecast/" + encodeURIComponent(sp.id) + "?days=2&hourly=true&step=1", 30 * 60000),
+    cachedJSON(SO_API + "/tides/" + encodeURIComponent(sp.id) + "?days=2", 6 * 3600000).catch(() => null),
   ]);
   const rows = (fc && fc.hourly) || [];
   const days = (fc && fc.days) || [];
@@ -1951,18 +2003,45 @@ function dayLine(d, label) {
     el("div", { class: "td", text: "Surf " + range + (best && d.stars > 0 ? ", best around " + best.time + ": " + ftText(best.surf) + " at " + Math.round(best.period || 0) + "s, " + Math.round(best.windMph) + " mph " + (best.windFrom || "") + " " + windWord(best.windType) : "") }),
   ]);
 }
+/* favourites to tap between */
 function spotSeg() {
-  return el("div", { class: "seg" }, Object.keys(SPOTS).map((k) => el("button", {
-    type: "button", class: k === spot ? "on" : "", text: SPOTS[k].short, "aria-pressed": k === spot ? "true" : "false",
-    onclick: () => { if (spot === k) return; spot = k; lsSet("spot", spot); loadSurf(); },
+  return el("div", { class: "beachchips", role: "group", "aria-label": "Favourite beaches" }, beaches.map((x) => el("button", {
+    type: "button", class: x.id === spot ? "on" : "", text: x.name, "aria-pressed": x.id === spot ? "true" : "false",
+    onclick: () => { if (spot === x.id) return; spot = x.id; saveBeaches(); loadSurf(); },
   })));
+}
+/* the dropdown of British beaches, and removing the one you're looking at */
+function beachAdder() {
+  const sel = el("select", { class: "field", "aria-label": "Add a beach to favourites" }, el("option", { value: "", text: "Loading beaches…" }));
+  const note = el("div", { class: "hint" });
+  loadCatalogue().then((list) => {
+    const groups = {};
+    list.filter((x) => !beaches.some((f) => f.id === x.id)).forEach((x) => { (groups[x.region] = groups[x.region] || []).push(x); });
+    sel.replaceChildren(el("option", { value: "", text: "Add a beach…" }), ...Object.keys(groups).sort().map((g) =>
+      el("optgroup", { label: g }, groups[g].map((x) => el("option", { value: x.id, text: x.name })))));
+    if (list.spare) note.textContent = "Couldn't load Swell Otter's full list just now, so these are a few spares. Try again later for every British beach.";
+  });
+  sel.addEventListener("change", () => {
+    const x = (catalogue || []).find((c) => c.id === sel.value);
+    if (!x) return;
+    beaches.push(x); spot = x.id; saveBeaches();
+    toast("Added " + x.name + " to your beaches.");
+    loadSurf();
+  });
+  const cur = curBeach();
+  const rm = beaches.length > 1 ? el("button", { class: "linkbtn", type: "button", onclick: () => {
+    const at = beaches.findIndex((x) => x.id === cur.id), gone = beaches[at];
+    beaches.splice(at, 1); spot = beaches[Math.max(0, at - 1)].id; saveBeaches(); loadSurf();
+    toast("Removed " + gone.name + ".", () => { if (!beaches.some((x) => x.id === gone.id)) { beaches.splice(at, 0, gone); spot = gone.id; saveBeaches(); loadSurf(); } });
+  } }, [icon("minus"), "Remove " + cur.name + " from your beaches"]) : null;
+  return el("div", { class: "beachadd" }, [el("div", { class: "lbl", text: "Your beaches" }), sel, note, rm]);
 }
 let surfSeq = 0;
 async function loadSurf() {
   const seq = ++surfSeq;
-  const sp = SPOTS[spot];
-  $("surfSpot").textContent = sp.short; $("surfSub").textContent = "Loading…";
-  fill("surfBody", [el("div", { class: "surftop" }, [spotSeg()]), el("div", { class: "empty", text: "Loading…" })]);
+  const sp = curBeach();
+  $("surfSpot").textContent = sp.name; $("surfSub").textContent = "Loading…";
+  fill("surfBody", [el("div", { class: "surftop" }, [spotSeg()]), el("div", { class: "empty", text: "Loading…" }), beachAdder()]);
   let data = null, note = "";
   try { data = await surfFromSwellOtter(sp); }
   catch (e) {
@@ -1976,7 +2055,7 @@ function renderSurf(data, note) {
   const top = el("div", { class: "surftop" }, [spotSeg()]);
   if (!data) {
     $("surfVal").textContent = "–"; $("surfSub").textContent = "Unavailable";
-    return fill("surfBody", [top, el("div", { class: "err", text: "Couldn't load the surf forecast. Tap refresh in a moment." })]);
+    return fill("surfBody", [top, el("div", { class: "err", text: "Couldn't load the surf forecast for " + curBeach().name + ". Tap refresh in a moment." }), beachAdder()]);
   }
   /* collapsed tile: the surf right now; in the evening, tomorrow's best hour instead */
   const tb = new Date().getHours() >= 18 && data.tomorrow && data.tomorrow.best;
@@ -2002,6 +2081,7 @@ function renderSurf(data, note) {
   kids.push(el("div", { class: "foot" }, data.source === "so"
     ? [el("a", { href: data.link, target: "_blank", rel: "noopener", text: "Swell Otter" }), ", data by Open-Meteo (CC BY 4.0)"]
     : ["Backup forecast: ", el("a", { href: data.link, target: "_blank", rel: "noopener", text: "Open-Meteo" }), " (CC BY 4.0), rated by Hub2"]));
+  kids.push(beachAdder());
   fill("surfBody", kids);
 }
 
