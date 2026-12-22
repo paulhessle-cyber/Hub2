@@ -21,7 +21,7 @@
   --line: rgba(255,255,255,.16);
   --shade: .16;
   --t-weather: #A9CFFF; --t-fuel: #3DDC97; --t-todo: #FFC84A; --t-shop: #38E1C6;
-  --t-bday: #FF7DB2; --t-appt: #9A88FF; --t-places: #6CB8FF;
+  --t-bday: #FF7DB2; --t-appt: #9A88FF; --t-places: #6CB8FF; --t-joke: #FF9F5A;
   --amber: #FFB020; --red: #FF4D5E;
   --good: #86F2BD; --bad: #FF9AA2; --warn: #FFCF8A; --link: #CFE6FF;
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
@@ -224,6 +224,11 @@ button:disabled { cursor: default; }
 .alert-amber .nextbox .wh { color: rgba(43,26,0,.75); }
 .alert-red .nextbox { background: linear-gradient(160deg, #FF6170, #E0233A); border-color: rgba(255,205,210,.9); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 6px 18px -6px rgba(224,35,58,.8); }
 .alert-red .nextbox .wh { color: rgba(255,255,255,.88); }
+
+/* joke of the day */
+.joke { font-size: 17px; line-height: 1.4; font-weight: 600; text-wrap: pretty; padding: 0 2px; }
+.jokebtns { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.jokebtns .hint { margin: 0; }
 
 /* lists */
 .rows { list-style: none; margin: 0; padding: 0; }
@@ -561,6 +566,17 @@ body.setup .wrap, body.setup .tabbar { visibility: hidden; }
       <div class="btns"><button class="btn" type="submit" id="apptSave">Add</button><button class="btn ghost" type="button" id="apptCancel" hidden>Cancel</button></div>
     </form>
   </div>
+
+  <section class="tile glass t-col" data-key="joke" style="--tint: var(--t-joke)">
+    <button class="head" type="button" aria-expanded="false">
+      <span class="hrow"><span class="ico"><i data-i="smile"></i></span><span class="ttl">Joke of the day</span><i data-i="chev" class="chev"></i></span>
+      <span class="joke" id="jokeText">Finding today's joke…</span>
+    </button>
+    <div class="more"><div class="in"><div class="pad"></div></div></div>
+  </section>
+  <div class="detail" data-key="joke">
+    <div class="jokebtns"><span class="hint">A new one every morning, from icanhazdadjoke.com.</span><button class="btn ghost small" type="button" id="jokeAgain">Another joke</button></div>
+  </div>
 </div>
 
 <nav class="tabbar glass" aria-label="Sections">
@@ -593,7 +609,7 @@ body.setup .wrap, body.setup .tabbar { visibility: hidden; }
 
 <script>
 "use strict";
-const VERSION = "2.0";
+const VERSION = "3.0";
 const API = "https://hub2.screaminge.co.uk";  // Hub2's own helper on the droplet (petrol and diesel prices)
 const RADIUS_MILES = 2;
 const DAYS = 3;                                  // today and the next two days
@@ -684,6 +700,7 @@ const I = {
   pencil: '<path d="M5 19l1-4.2L16.1 4.7a1.9 1.9 0 0 1 2.7 0l.5.5a1.9 1.9 0 0 1 0 2.7L9.2 18z"/><path d="M14.5 6.5l3 3"/>',
   up: '<path d="m6 14.5 6-6 6 6"/>',
   down: '<path d="m6 9.5 6 6 6-6"/>',
+  smile: '<circle cx="12" cy="12" r="8.5"/><path d="M8.3 14.2c1 1.4 2.2 2.1 3.7 2.1s2.7-.7 3.7-2.1"/><path d="M9 9.6h.01M15 9.6h.01" stroke-width="2.6"/>',
   minus: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12h7"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
   sunset: '<path d="M3 18.5h18M6.5 18.5a5.5 5.5 0 0 1 11 0M12 6v3M4.9 10.4l1.8 1.3M19.1 10.4l-1.8 1.3"/>',
@@ -886,6 +903,7 @@ const TILE_INFO = {
   shop: { label: "Shopping list", blurb: "Things to buy", icon: "basket", size: "half" },
   bday: { label: "Birthdays", blurb: "Ages, and who's coming up", icon: "cake", size: "full" },
   appt: { label: "Appointments", blurb: "What, when and where", icon: "appt", size: "full" },
+  joke: { label: "Joke of the day", blurb: "A new dad joke every morning", icon: "smile", size: "full" },
 };
 const TILE_ORDER = Object.keys(TILE_INFO);
 const SEC = {}, DET = {};
@@ -1028,6 +1046,7 @@ function refreshTile(k) {
   else if (k === "shop") shop.render();
   else if (k === "bday") renderBirthdays();
   else if (k === "appt") renderAppts();
+  else if (k === "joke") loadJoke();
 }
 function renderTileList() {
   if (!tiles.length) return $("tileList").replaceChildren(el("li", null, el("span", { class: "empty", text: "No tiles yet. Tap Add tile at the top of the page." })));
@@ -1731,6 +1750,56 @@ $("apptForm").addEventListener("submit", (e) => {
   toast(at >= 0 ? "Saved " + what + "." : "Added " + what + ".");
 });
 
+/* ---------- joke of the day (one a day, kept on the phone; spares built in for when there's no signal) ---------- */
+const SPARE_JOKES = [
+  "Why don't skeletons fight each other? They don't have the guts.",
+  "What do you call a fish with no eyes? A fsh.",
+  "I'm reading a book about anti-gravity. It's impossible to put down.",
+  "Why did the scarecrow win an award? He was outstanding in his field.",
+  "What do you call a sleeping bull? A bulldozer.",
+  "Why can't a bicycle stand up by itself? It's two tired.",
+  "What did the ocean say to the beach? Nothing, it just waved.",
+  "I used to hate facial hair, but then it grew on me.",
+  "Why did the maths book look sad? It had too many problems.",
+  "What do you call a dinosaur with an extensive vocabulary? A thesaurus.",
+  "How does a penguin build its house? Igloos it together.",
+  "Why don't eggs tell jokes? They'd crack each other up.",
+  "What's brown and sticky? A stick.",
+  "Why did the golfer bring two pairs of trousers? In case he got a hole in one.",
+  "What do you call a man with a spade on his head? Doug.",
+  "Why are ghosts bad liars? You can see right through them.",
+  "What did one wall say to the other? I'll meet you at the corner.",
+  "Why did the bike fall over? It was two-tyred.",
+  "What do you call a cow with no legs? Ground beef.",
+  "I only know 25 letters of the alphabet. I don't know y.",
+  "Why do cows wear bells? Because their horns don't work.",
+  "What do you call a bear with no teeth? A gummy bear.",
+  "Why did the biscuit go to the doctor? He was feeling crummy.",
+  "What do sea monsters eat? Fish and ships.",
+  "Did you hear about the restaurant on the moon? Great food, no atmosphere.",
+  "Why did the tomato blush? It saw the salad dressing.",
+  "What lies at the bottom of the ocean and twitches? A nervous wreck.",
+  "How do you organise a space party? You planet.",
+  "Why was the broom late? It over-swept.",
+  "What do you call a pile of cats? A meowntain.",
+];
+function spareJoke(seed) { return SPARE_JOKES[Math.abs(seed) % SPARE_JOKES.length]; }
+function showJoke(text) { $("jokeText").textContent = text; }
+async function loadJoke(another) {
+  const today = keyOf(new Date()), saved = lsGet("joke", null);
+  if (!another && saved && saved.day === today && saved.text) return showJoke(saved.text);
+  if (another) showJoke("…");
+  let text = "";
+  try {
+    const d = await getJSON("https://icanhazdadjoke.com/", { headers: { Accept: "application/json" } });
+    text = String(d.joke || "").replace(/\s+/g, " ").trim().slice(0, 400);
+  } catch (e) { /* no signal: use a spare */ }
+  if (!text) text = spareJoke(another ? Date.now() >> 10 : daysFrom(new Date(2026, 0, 1), startOfToday()));
+  lsSet("joke", { day: today, text });
+  showJoke(text);
+}
+$("jokeAgain").addEventListener("click", () => loadJoke(true));
+
 /* ---------- loading and the day ticking over ---------- */
 let lastLoad = 0, lastDone = 0, inFlight = 0;
 function renderUpdated() {
@@ -1763,7 +1832,7 @@ async function loadPlaceTiles() {
   inFlight++; renderUpdated();
   try { await loadPlaceData(); } finally { inFlight--; lastDone = Date.now(); renderUpdated(); }
 }
-function renderLocal() { todo.render(); shop.render(); renderBirthdays(); renderAppts(); }
+function renderLocal() { todo.render(); shop.render(); renderBirthdays(); renderAppts(); if (has("joke")) loadJoke(); }
 async function loadAll() {
   lastLoad = Date.now();
   renderHeader();
@@ -1776,6 +1845,7 @@ function checkDay() {
   if (k === dayKey) return;
   dayKey = k;
   renderHeader(); renderBirthdays(); renderAppts();
+  if (has("joke")) loadJoke();
 }
 
 $("refresh").addEventListener("click", loadAll);
