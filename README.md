@@ -1,4 +1,4 @@
-# Hub2 3.0
+# Hub2 4.0
 
 The family version of the Hub. It looks the same, but it doesn't depend on the Hub in any way, and each person sets up their own. It asks for your name, then you add the tiles you want from **Add tile**.
 
@@ -42,6 +42,7 @@ Open the link in Safari, type your name, then tap **Share › Add to Home Screen
 | Tile | What it does |
 |---|---|
 | Weather | Open-Meteo forecast for the place picked in Places. The tile shows now and the next 3 hours. Inside: feels like, wind, the next 12 hours with sunrise and sunset, and the next two days. |
+| Surf | The same as the Hub's: North Bay or Cayton Bay (the phone remembers which), from Swell Otter with Open-Meteo as backup. The tile shows the surf now (tomorrow's best after 6pm); inside, a star rating, 9am / midday / 3pm, tomorrow, sea temperature and tides. |
 | Fuel | Every forecourt within 2 miles, cheapest first, with a **Petrol / Diesel** switch that the phone remembers. Petrol is standard unleaded (E10); a forecourt that only sells super unleaded (E5) is labelled. Tap a forecourt for directions. |
 | To do list | Starts empty. Tick things off, tap one to change it, or use the bin to delete it. **Clear ticked** tidies up. |
 | Shopping list | Starts empty. Add things as you need them and tick them off when bought (they're crossed out). **Clear bought** tidies up. |

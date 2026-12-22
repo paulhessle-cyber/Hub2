@@ -21,7 +21,7 @@
   --line: rgba(255,255,255,.16);
   --shade: .16;
   --t-weather: #A9CFFF; --t-fuel: #3DDC97; --t-todo: #FFC84A; --t-shop: #38E1C6;
-  --t-bday: #FF7DB2; --t-appt: #9A88FF; --t-places: #6CB8FF; --t-joke: #FF9F5A;
+  --t-bday: #FF7DB2; --t-appt: #9A88FF; --t-places: #6CB8FF; --t-joke: #FF9F5A; --t-surf: #2FD0E6; --star: #FFC94A;
   --amber: #FFB020; --red: #FF4D5E;
   --good: #86F2BD; --bad: #FF9AA2; --warn: #FFCF8A; --link: #CFE6FF;
   --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", Roboto, sans-serif;
@@ -225,6 +225,32 @@ button:disabled { cursor: default; }
 .alert-red .nextbox { background: linear-gradient(160deg, #FF6170, #E0233A); border-color: rgba(255,205,210,.9); color: #fff; box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 6px 18px -6px rgba(224,35,58,.8); }
 .alert-red .nextbox .wh { color: rgba(255,255,255,.88); }
 
+/* surf detail */
+.surftop { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.rate { font-size: 13px; font-weight: 800; padding: 5px 11px; border-radius: 10px; color: #fff; background: var(--rc); white-space: nowrap; }
+.surfhead { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; font-size: 14px; color: var(--ink-2); }
+.surfhead b { color: #fff; }
+.slots { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-bottom: 10px; }
+.slot { position: relative; overflow: hidden; background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.14); border-radius: 18px; padding: 12px 4px 10px; text-align: center; }
+.slot::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--rc, transparent); }
+.slot.past { opacity: .5; }
+.slot .h { font-size: 13px; font-weight: 700; }
+.slot .ft { font: 700 21px var(--font-num); margin-top: 2px; }
+.slot .p { font-size: 12px; color: var(--ink-2); }
+.slot .w { font-size: 13px; font-weight: 650; margin-top: 4px; }
+.slot .wt { font-size: 11.5px; font-weight: 650; }
+.stars { color: rgba(255,255,255,.30); font-size: 13px; letter-spacing: 1px; white-space: nowrap; }
+.stars b { color: var(--star); font-weight: 400; }
+.tmrw { background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.14); border-left: 4px solid var(--rc); border-radius: 16px; padding: 10px 12px; }
+.tmrw .tl { display: flex; align-items: center; gap: 8px; }
+.tmrw .word { color: var(--ink-2); font-size: 13px; font-weight: 650; }
+.tmrw .td { font-size: 14px; margin-top: 3px; }
+.arrow { display: inline-block; line-height: 1; }
+.good-w { color: var(--good); } .ok-w { color: var(--ink-2); } .bad-w { color: var(--bad); }
+
+.ttl small { font-size: 13px; font-weight: 600; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; }
+.sub .stars { font-size: 12px; letter-spacing: 0; margin-right: 4px; }
+
 /* joke of the day */
 .joke { font-size: 17px; line-height: 1.4; font-weight: 600; text-wrap: pretty; padding: 0 2px; }
 .jokebtns { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
@@ -247,6 +273,7 @@ a.rowlink { color: inherit; text-decoration: none; display: contents; }
 .badge.pink { background: rgba(255,255,255,.92); color: #8A1E52; }
 .foot { color: var(--ink-2); font-size: 12.5px; margin-top: 10px; }
 .foot.warn { color: var(--warn); }
+.foot a { color: var(--link); }
 .empty { color: var(--ink-2); font-size: 15px; }
 .err { color: var(--bad); font-size: 15px; }
 .rowbtn { all: unset; box-sizing: border-box; flex: 1; min-width: 0; display: block; cursor: pointer; border-radius: 10px; -webkit-tap-highlight-color: transparent; }
@@ -567,6 +594,16 @@ body.setup .wrap, body.setup .tabbar { visibility: hidden; }
     </form>
   </div>
 
+  <section class="tile glass" data-key="surf" style="--tint: var(--t-surf)">
+    <button class="head" type="button" aria-expanded="false">
+      <span class="ico"><i data-i="wave"></i></span>
+      <span class="txt"><span class="ttl">Surf <small id="surfSpot"></small></span><span class="val" id="surfVal">–</span><span class="sub" id="surfSub">Loading…</span></span>
+      <i data-i="chev" class="chev"></i>
+    </button>
+    <div class="more"><div class="in"><div class="pad"></div></div></div>
+  </section>
+  <div class="detail" data-key="surf"><div id="surfBody"><div class="empty">Loading…</div></div></div>
+
   <section class="tile glass t-col" data-key="joke" style="--tint: var(--t-joke)">
     <button class="head" type="button" aria-expanded="false">
       <span class="hrow"><span class="ico"><i data-i="smile"></i></span><span class="ttl">Joke of the day</span><i data-i="chev" class="chev"></i></span>
@@ -609,7 +646,7 @@ body.setup .wrap, body.setup .tabbar { visibility: hidden; }
 
 <script>
 "use strict";
-const VERSION = "3.0";
+const VERSION = "4.0";
 const API = "https://hub2.screaminge.co.uk";  // Hub2's own helper on the droplet (petrol and diesel prices)
 const RADIUS_MILES = 2;
 const DAYS = 3;                                  // today and the next two days
@@ -700,6 +737,7 @@ const I = {
   pencil: '<path d="M5 19l1-4.2L16.1 4.7a1.9 1.9 0 0 1 2.7 0l.5.5a1.9 1.9 0 0 1 0 2.7L9.2 18z"/><path d="M14.5 6.5l3 3"/>',
   up: '<path d="m6 14.5 6-6 6 6"/>',
   down: '<path d="m6 9.5 6 6 6-6"/>',
+  wave: '<path d="M2.5 16.5c1.6 0 2.6-.8 3.6-1.9 1.2-1.3 2.5-2.1 4.3-2.1 2.6 0 3.8 1.9 6.1 1.9 1.6 0 2.8-.7 4-1.7"/><path d="M2.5 20.5c1.6 0 2.6-.8 3.6-1.9 1.2-1.3 2.5-2.1 4.3-2.1 2.6 0 3.8 1.9 6.1 1.9 1.6 0 2.8-.7 4-1.7"/><path d="M4 12.8C5 7.6 8.6 4 13.3 4c3.4 0 5.7 1.9 5.7 4.4 0 1.8-1.3 3.1-3 3.1-1.5 0-2.6-1.1-2.6-2.4 0-.9.6-1.6 1.4-1.8"/>',
   smile: '<circle cx="12" cy="12" r="8.5"/><path d="M8.3 14.2c1 1.4 2.2 2.1 3.7 2.1s2.7-.7 3.7-2.1"/><path d="M9 9.6h.01M15 9.6h.01" stroke-width="2.6"/>',
   minus: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 12h7"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
@@ -898,6 +936,7 @@ $("toastUndo").addEventListener("click", () => { const u = toastUndo; hideToast(
 /* ---------- tiles: which ones are on the page, and in what order ---------- */
 const TILE_INFO = {
   weather: { label: "Weather", blurb: "The forecast where you are", icon: "cloudsun", size: "full" },
+  surf: { label: "Surf", blurb: "North Bay and Cayton Bay, rated in stars", icon: "wave", size: "half" },
   fuel: { label: "Fuel", blurb: "Cheapest petrol or diesel within " + RADIUS_MILES + " miles", icon: "fuel", size: "half" },
   todo: { label: "To do list", blurb: "Things to get done", icon: "list", size: "half" },
   shop: { label: "Shopping list", blurb: "Things to buy", icon: "basket", size: "half" },
@@ -960,7 +999,7 @@ function layoutTiles() {
   TILE_ORDER.forEach((k) => { if (!has(k)) $("parking").append(SEC[k], DET[k]); });
   $("dyn").replaceChildren(...parts);
   $("addMore").hidden = tiles.length === TILE_ORDER.length;
-  $("refresh").hidden = !(has("weather") || has("fuel"));
+  $("refresh").hidden = !(has("weather") || has("fuel") || has("surf"));
   renderTileList();
   renderAddMenu();
   updateTabs();
@@ -1047,6 +1086,7 @@ function refreshTile(k) {
   else if (k === "bday") renderBirthdays();
   else if (k === "appt") renderAppts();
   else if (k === "joke") loadJoke();
+  else if (k === "surf") loadSurf();
 }
 function renderTileList() {
   if (!tiles.length) return $("tileList").replaceChildren(el("li", null, el("span", { class: "empty", text: "No tiles yet. Tap Add tile at the top of the page." })));
@@ -1133,7 +1173,7 @@ document.addEventListener("keydown", (e) => {
   else if (settingsOpen) openSettings(false);
 });
 $("refreshNow").addEventListener("click", () => { openSettings(false); loadAll(); });
-$("credits").textContent = "Weather from Open-Meteo. Fuel prices from the GOV.UK Fuel Finder scheme. Everything you add is kept on this phone. Hub2 " + VERSION;
+$("credits").textContent = "Weather and sea data from Open-Meteo. Surf from Swell Otter. Fuel prices from the GOV.UK Fuel Finder scheme. Everything you add is kept on this phone. Hub2 " + VERSION;
 /* hide the tab bar while typing, so it doesn't sit on top of the keyboard */
 document.addEventListener("focusin", (e) => { if (e.target.matches && e.target.matches("input, select, textarea")) document.body.classList.add("typing"); });
 document.addEventListener("focusout", () => setTimeout(() => {
@@ -1750,6 +1790,221 @@ $("apptForm").addEventListener("submit", (e) => {
   toast(at >= 0 ? "Saved " + what + "." : "Added " + what + ".");
 });
 
+/* ---------- surf: Swell Otter first, Open-Meteo as backup ---------- */
+/* face = compass direction you look out to sea (offshore wind blows from face + 180) */
+const SPOTS = {
+  north: { name: "North Bay", short: "North Bay", so: "scarborough", lat: 54.2905, lon: -0.3965, seaLat: 54.293, seaLon: -0.385, face: 70 },
+  cayton: { name: "Cayton Bay", short: "Cayton", so: "cayton", lat: 54.2365, lon: -0.3620, seaLat: 54.240, seaLon: -0.350, face: 40 },
+};
+const SURF_SLOTS = [9, 12, 15];
+const SO_API = "https://swellotter.com/api/v1";
+const KN_TO_MPH = 1.15078;
+let spot = lsGet("spot", "north");
+if (!SPOTS[spot]) spot = "north";
+const COMPASS = ["N","NNE","NE","ENE","E","ESE","SE","SSE","S","SSW","SW","WSW","W","WNW","NW","NNW"];
+function compass(deg) { return COMPASS[Math.round(((deg % 360) + 360) % 360 / 22.5) % 16]; }
+const COMPASS_DEG = Object.fromEntries(COMPASS.map((c, i) => [c, i * 22.5]));
+function angleDiff(a, b) { const d = Math.abs(((a - b) % 360 + 360) % 360); return d > 180 ? 360 - d : d; }
+function feet(m) { return m * 3.281; }
+function ftText(f) {
+  if (f === null || f === undefined || isNaN(f)) return "–";
+  if (f < 1) return f < 0.5 ? "Flat" : "<1ft";
+  const lo = Math.floor(f), hi = Math.ceil(f);
+  return lo === hi ? lo + "ft" : lo + "–" + hi + "ft";
+}
+function hourLabel(h) { return h === 12 ? "Midday" : h < 12 ? h + "am" : (h - 12) + "pm"; }
+function windCls(type) { return /off/.test(type) || type === "light" ? "good-w" : /on/.test(type) ? "bad-w" : "ok-w"; }
+function windWord(type) {
+  return ({ "off-shore": "offshore", "on-shore": "onshore", "cross": "cross-shore", "cross-off": "cross-off", "cross-on": "cross-on", "light": "light wind" })[type] || String(type || "").replace(/-/g, "");
+}
+function stars(n) {
+  n = Math.max(0, Math.min(5, Math.round(n || 0)));
+  return el("span", { class: "stars", title: n + " out of 5" }, [el("b", { text: "★".repeat(n) }), "★".repeat(5 - n)]);
+}
+const STAR_WORDS = ["Flat or poor", "Poor", "Fair", "Good", "Very good", "Firing"];
+const STAR_COLOURS = ["#8A8F9C", "#E5525D", "#E39A3B", "#22A86B", "#2F7BEA", "#7A4BE0"];
+
+/* Swell Otter asks for no more than one fetch per 30 minutes, so answers are kept on the phone for that long */
+async function cachedJSON(url, maxAgeMs) {
+  const key = "c:" + url;
+  const hit = lsGet(key, null);
+  if (hit && Date.now() - hit.at < maxAgeMs) return hit.data;
+  const data = await getJSON(url);
+  lsSet(key, { at: Date.now(), data });
+  return data;
+}
+async function surfFromSwellOtter(sp) {
+  const [fc, td] = await Promise.all([
+    cachedJSON(SO_API + "/forecast/" + sp.so + "?days=2&hourly=true&step=1", 30 * 60000),
+    cachedJSON(SO_API + "/tides/" + sp.so + "?days=2", 6 * 3600000).catch(() => null),
+  ]);
+  const rows = (fc && fc.hourly) || [];
+  const days = (fc && fc.days) || [];
+  if (!rows.length || !days.length) throw new Error("no Swell Otter data");
+  const at = {};
+  rows.forEach((r) => { at[String(r.time).slice(0, 13)] = r; });
+  const today = days[0].date, tomorrow = days[1] || null;
+  const fromDeg = (r, field, word) => typeof r[field] === "number" ? r[field] : COMPASS_DEG[r[word]] ?? 0;
+  const conv = (r, h) => r && {
+    hour: h, surf: r.surf_ft, stars: r.stars, lost: r.stars_lost_to_wind || 0,
+    period: r.swell_period_s, swellFrom: r.swell_from || compass(r.swell_from_deg || 0),
+    windMph: (r.wind_kn || 0) * KN_TO_MPH, gustMph: (r.wind_gust_kn || 0) * KN_TO_MPH,
+    windFrom: fromDeg(r, "wind_from_deg", "wind_from"), windType: r.wind_type, sea: r.sea_temp_c,
+  };
+  const bestOf = (d) => d && d.best_hour ? {
+    time: hhmm(d.best_hour.time), surf: d.best_hour.surf_ft, stars: d.best_hour.stars, period: d.best_hour.swell_period_s,
+    windType: d.best_hour.wind_type, windMph: (d.best_hour.wind_kn || 0) * KN_TO_MPH, windFrom: d.best_hour.wind_from,
+  } : null;
+  const tides = (td && td.turning_points) || days[0].tides || [];
+  const nowH = new Date().getHours();
+  return {
+    source: "so",
+    link: (fc.spot && fc.spot.forecast_url) || "https://swellotter.com",
+    now: conv(at[keyOf(new Date()) + "T" + pad(nowH)], nowH),
+    slots: SURF_SLOTS.map((h) => conv(at[today + "T" + pad(h)], h)),
+    today: { stars: days[0].max_stars, min: days[0].surf_ft_min, max: days[0].surf_ft_max, best: bestOf(days[0]) },
+    tomorrow: tomorrow && { date: tomorrow.date, stars: tomorrow.max_stars, min: tomorrow.surf_ft_min, max: tomorrow.surf_ft_max, best: bestOf(tomorrow) },
+    tides: tides.filter((t) => String(t.time).startsWith(today)).map((t) => (t.type === "high" ? "High " : "Low ") + hhmm(t.time)),
+    sea: (rows.find((r) => r.sea_temp_c !== undefined) || {}).sea_temp_c,
+  };
+}
+function windTypeFor(speed, from, face) {
+  if (speed < 5) return "light";
+  const d = angleDiff(from, (face + 180) % 360);
+  return d <= 45 ? "off-shore" : d <= 80 ? "cross-off" : d <= 110 ? "cross" : d <= 145 ? "cross-on" : "on-shore";
+}
+function backupStars(f, period, windType, windMph) {
+  if (f < 1) return 0;
+  let sc = f < 2 ? 1 : f < 3 ? 1.8 : f < 4 ? 2.4 : f < 6 ? 3 : 3.3;
+  sc += period >= 10 ? 0.8 : period >= 8 ? 0.5 : period < 6 ? -0.5 : 0;
+  sc += { "light": 0.7, "off-shore": 0.7, "cross-off": 0.4, "cross": 0, "cross-on": windMph > 15 ? -1.2 : -0.8, "on-shore": windMph > 15 ? -2 : -1.3 }[windType] || 0;
+  return sc <= 0.5 ? 0 : sc < 1.5 ? 1 : sc < 2.5 ? 2 : sc < 3.8 ? 3 : sc < 4.5 ? 4 : 5;
+}
+function tideTimes(times, level, dayKey) {
+  const out = [];
+  for (let i = 1; i < level.length - 1; i++) {
+    if (!String(times[i]).startsWith(dayKey) || level[i] === null) continue;
+    if (level[i] > level[i - 1] && level[i] >= level[i + 1]) out.push("High " + hhmm(times[i]));
+    else if (level[i] < level[i - 1] && level[i] <= level[i + 1]) out.push("Low " + hhmm(times[i]));
+  }
+  return out;
+}
+async function surfFromOpenMeteo(sp) {
+  const [m, f] = await Promise.all([
+    getJSON("https://marine-api.open-meteo.com/v1/marine?latitude=" + sp.seaLat + "&longitude=" + sp.seaLon +
+      "&hourly=wave_height,swell_wave_period,swell_wave_direction,sea_surface_temperature,sea_level_height_msl&timezone=Europe%2FLondon&forecast_days=2"),
+    getJSON("https://api.open-meteo.com/v1/forecast?latitude=" + sp.lat + "&longitude=" + sp.lon +
+      "&hourly=wind_speed_10m,wind_direction_10m,wind_gusts_10m&daily=sunrise,sunset&timezone=Europe%2FLondon&forecast_days=2&wind_speed_unit=mph"),
+  ]);
+  const mh = m.hourly, fh = f.hourly;
+  const rowAt = (t) => {
+    const i = mh.time.indexOf(t), j = fh.time.indexOf(t);
+    if (i < 0 || j < 0 || mh.wave_height[i] === null) return null;
+    const surf = feet(mh.wave_height[i]), period = mh.swell_wave_period[i] || 0;
+    const windMph = fh.wind_speed_10m[j], windFrom = fh.wind_direction_10m[j];
+    const windType = windTypeFor(windMph, windFrom, sp.face);
+    return { surf, period, windMph, windFrom, windType, gustMph: fh.wind_gusts_10m[j], swellFrom: compass(mh.swell_wave_direction[i] || 0),
+      stars: backupStars(surf, period, windType, windMph), sea: mh.sea_surface_temperature[i], time: t, lost: 0 };
+  };
+  const dayInfo = (k) => {
+    const d = f.daily.time[k];
+    if (!d) return null;
+    const rise = String(f.daily.sunrise[k]).slice(0, 13), set = String(f.daily.sunset[k]).slice(0, 13);
+    const rows = mh.time.filter((t) => t.startsWith(d) && t.slice(0, 13) >= rise && t.slice(0, 13) <= set).map(rowAt).filter(Boolean);
+    if (!rows.length) return null;
+    const best = rows.reduce((a, b) => (b.stars > a.stars || (b.stars === a.stars && b.surf > a.surf) ? b : a));
+    return { date: d, stars: best.stars, min: Math.min(...rows.map((r) => r.surf)), max: Math.max(...rows.map((r) => r.surf)),
+      best: { time: hhmm(best.time), surf: best.surf, stars: best.stars, period: best.period, windType: best.windType, windMph: best.windMph, windFrom: compass(best.windFrom) } };
+  };
+  const today = f.daily.time[0], nowH = new Date().getHours();
+  const slots = SURF_SLOTS.map((h) => { const r = rowAt(today + "T" + pad(h) + ":00"); return r && Object.assign(r, { hour: h }); });
+  return {
+    source: "om", link: "https://open-meteo.com",
+    now: rowAt(today + "T" + pad(nowH) + ":00"), slots,
+    today: dayInfo(0), tomorrow: dayInfo(1),
+    tides: tideTimes(mh.time, mh.sea_level_height_msl, today), tidesApprox: true,
+    sea: (slots.find(Boolean) || {}).sea,
+  };
+}
+function surfSlotBox(s, h) {
+  if (!s) return el("div", { class: "slot" }, [el("div", { class: "h", text: hourLabel(h) }), el("div", { class: "empty", text: "No data" })]);
+  const past = new Date().getHours() >= h + 3;
+  return el("div", { class: "slot" + (past ? " past" : ""), style: "--rc:" + STAR_COLOURS[Math.round(s.stars || 0)] }, [
+    el("div", { class: "h", text: hourLabel(h) + (past ? ", past" : "") }),
+    stars(s.stars),
+    el("div", { class: "ft", text: ftText(s.surf) }),
+    el("div", { class: "p", text: Math.round(s.period || 0) + "s from " + s.swellFrom }),
+    el("div", { class: "w " + windCls(s.windType) }, [
+      el("span", { class: "arrow", style: "transform: rotate(" + Math.round((s.windFrom || 0) + 180) + "deg)", text: "↑" }),
+      " " + Math.round(s.windMph) + " mph",
+    ]),
+    el("div", { class: "wt " + windCls(s.windType), text: windWord(s.windType) + (s.lost > 0 ? " (−" + s.lost + "★)" : "") }),
+  ]);
+}
+function dayLine(d, label) {
+  if (!d) return null;
+  const lo = Math.floor(d.min || 0), hi = Math.ceil(d.max || 0);
+  const range = d.max < 1 ? "under 1ft" : lo >= hi ? hi + "ft" : (lo < 1 ? "<1" : lo) + "–" + hi + "ft";
+  const best = d.best;
+  return el("div", { class: "tmrw", style: "--rc:" + STAR_COLOURS[Math.round(d.stars || 0)] }, [
+    el("div", { class: "tl" }, [el("b", { text: label }), stars(d.stars), el("span", { class: "word", text: STAR_WORDS[Math.round(d.stars || 0)] })]),
+    el("div", { class: "td", text: "Surf " + range + (best && d.stars > 0 ? ", best around " + best.time + ": " + ftText(best.surf) + " at " + Math.round(best.period || 0) + "s, " + Math.round(best.windMph) + " mph " + (best.windFrom || "") + " " + windWord(best.windType) : "") }),
+  ]);
+}
+function spotSeg() {
+  return el("div", { class: "seg" }, Object.keys(SPOTS).map((k) => el("button", {
+    type: "button", class: k === spot ? "on" : "", text: SPOTS[k].short, "aria-pressed": k === spot ? "true" : "false",
+    onclick: () => { if (spot === k) return; spot = k; lsSet("spot", spot); loadSurf(); },
+  })));
+}
+let surfSeq = 0;
+async function loadSurf() {
+  const seq = ++surfSeq;
+  const sp = SPOTS[spot];
+  $("surfSpot").textContent = sp.short; $("surfSub").textContent = "Loading…";
+  fill("surfBody", [el("div", { class: "surftop" }, [spotSeg()]), el("div", { class: "empty", text: "Loading…" })]);
+  let data = null, note = "";
+  try { data = await surfFromSwellOtter(sp); }
+  catch (e) {
+    try { data = await surfFromOpenMeteo(sp); note = "Swell Otter isn't answering, so this is the Open-Meteo backup."; }
+    catch (e2) { data = null; }
+  }
+  if (seq !== surfSeq) return;
+  renderSurf(data, note);
+}
+function renderSurf(data, note) {
+  const top = el("div", { class: "surftop" }, [spotSeg()]);
+  if (!data) {
+    $("surfVal").textContent = "–"; $("surfSub").textContent = "Unavailable";
+    return fill("surfBody", [top, el("div", { class: "err", text: "Couldn't load the surf forecast. Tap refresh in a moment." })]);
+  }
+  /* collapsed tile: the surf right now; in the evening, tomorrow's best hour instead */
+  const tb = new Date().getHours() >= 18 && data.tomorrow && data.tomorrow.best;
+  const n = tb || data.now || data.slots.find(Boolean);
+  if (n) {
+    $("surfVal").replaceChildren(ftText(n.surf), el("small", { text: Math.round(n.period || 0) + "s" }));
+    $("surfSub").replaceChildren(stars(n.stars), tb ? "tmrw " + tb.time : "now");
+  } else { $("surfVal").textContent = "–"; $("surfSub").textContent = "No data"; }
+
+  const kids = [top];
+  if (data.today) {
+    const t = data.today, w = Math.round(t.stars || 0);
+    top.append(el("span", { class: "rate", style: "--rc:" + STAR_COLOURS[w], text: STAR_WORDS[w] }));
+    kids.push(el("div", { class: "surfhead" }, el("span", null, t.best && w > 0 ? ["Best today around ", el("b", { text: t.best.time }), ", " + ftText(t.best.surf)] : ["Not much in it today"])));
+  }
+  kids.push(el("div", { class: "slots" }, SURF_SLOTS.map((h, i) => surfSlotBox(data.slots[i], h))));
+  kids.push(dayLine(data.tomorrow, "Tomorrow"));
+  const bits = [];
+  if (data.sea !== undefined && data.sea !== null) bits.push("Sea " + Math.round(data.sea) + "°C");
+  if (data.tides.length) bits.push((data.tidesApprox ? "tides (approx) " : "tides ") + data.tides.join(", "));
+  if (bits.length) kids.push(el("div", { class: "foot", text: bits.join(", ") }));
+  if (note) kids.push(el("div", { class: "foot warn", text: note }));
+  kids.push(el("div", { class: "foot" }, data.source === "so"
+    ? [el("a", { href: data.link, target: "_blank", rel: "noopener", text: "Swell Otter" }), ", data by Open-Meteo (CC BY 4.0)"]
+    : ["Backup forecast: ", el("a", { href: data.link, target: "_blank", rel: "noopener", text: "Open-Meteo" }), " (CC BY 4.0), rated by Hub2"]));
+  fill("surfBody", kids);
+}
+
 /* ---------- joke of the day (one a day, kept on the phone; spares built in for when there's no signal) ---------- */
 const SPARE_JOKES = [
   "Why don't skeletons fight each other? They don't have the guts.",
@@ -1837,7 +2092,9 @@ async function loadAll() {
   lastLoad = Date.now();
   renderHeader();
   renderLocal();
-  await loadPlaceTiles();
+  inFlight++; renderUpdated();
+  try { await Promise.allSettled([loadPlaceTiles(), has("surf") ? loadSurf() : null]); }
+  finally { inFlight--; lastDone = Date.now(); renderUpdated(); }
 }
 let dayKey = keyOf(new Date());
 function checkDay() {
