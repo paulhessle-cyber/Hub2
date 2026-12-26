@@ -1,4 +1,4 @@
-# Hub2 5.0
+# Hub2 6.0
 
 The family version of the Hub. It looks the same, but it doesn't depend on the Hub in any way, and each person sets up their own. It asks for your name, then you add the tiles you want from **Add tile**.
 
@@ -48,7 +48,7 @@ Open the link in Safari, type your name, then tap **Share › Add to Home Screen
 | Shopping list | Starts empty. Add things as you need them and tick them off when bought (they're crossed out). **Clear bought** tidies up. |
 | Birthdays | Name, birthday and year born (the year can be left blank). Shows everyone's age. Anyone with a birthday today, tomorrow or the day after shows on the tile itself. |
 | Appointments | What, date, time and place. The tile shows the next one: amber the day before, red on the day. Each one clears itself the day after, or delete it sooner. |
-| Joke of the day | A new dad joke each morning from icanhazdadjoke.com (free, no key), the same one all day. **Another joke** inside if it's a groaner. With no signal it uses one of 30 built-in jokes. |
+| Joke of the day | A new joke each morning, the same one all day, with a **Clean / Dirty** switch inside that the phone remembers (it starts on Clean). Clean ones are dad jokes from icanhazdadjoke.com; dirty ones are JokeAPI's rude jokes (jokeapi.dev), leaving out any flagged racist, sexist, religious or political. **Another joke** if it's a groaner. With no signal it uses one of 30 built-in clean jokes. |
 
 **Places** works like the Hub's. It uses Current location unless you pick a saved place. Add a town or postcode, and delete one with the bin.
 
