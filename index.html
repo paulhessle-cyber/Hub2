@@ -626,7 +626,22 @@ body.setup .wrap, body.setup .tabbar { visibility: hidden; }
     <div class="more"><div class="in"><div class="pad"></div></div></div>
   </section>
   <div class="detail" data-key="bins">
-    <ul class="rows" id="binsList"></ul>
+    <div id="binsAuto"></div>
+    <div id="binsManual">
+    <form class="form" id="binsLookup" novalidate style="margin-top:0;padding-top:0;border-top:0">
+      <h4>Look up my dates automatically</h4>
+      <div class="addrow" style="margin-top:0">
+        <input class="field" id="binsPostcode" placeholder="Your postcode" autocomplete="postal-code" autocapitalize="characters" enterkeyhint="search" aria-label="Your postcode">
+        <button class="btn" type="submit">Check</button>
+      </div>
+      <div id="binsUprnBox" hidden>
+        <label class="lbl">Your UPRN (your home's reference number)<input class="field" id="binsUprn" inputmode="numeric" pattern="[0-9]*" maxlength="13" autocomplete="off" placeholder="e.g. 100050194170"></label>
+        <div class="hint">Find it at <a href="https://www.findmyaddress.co.uk/search" target="_blank" rel="noopener" style="color:var(--link)">findmyaddress.co.uk</a>: put in your postcode and pick your house. You only do this once.</div>
+        <button class="btn" type="button" id="binsUprnSave" style="width:100%">Use automatic dates</button>
+      </div>
+      <div class="hint" id="binsLookupMsg"></div>
+    </form>
+    <ul class="rows" id="binsList" style="margin-top:14px"></ul>
     <form class="form" id="binsForm" novalidate>
       <h4 id="binsTitle">Add a bin</h4>
       <div class="two">
@@ -639,6 +654,7 @@ body.setup .wrap, body.setup .tabbar { visibility: hidden; }
       <div class="btns"><button class="btn" type="submit" id="binsSave">Add</button><button class="btn ghost" type="button" id="binsCancel" hidden>Cancel</button></div>
       <div class="hint">Enter one collection date and Hub2 works out the rest. Collections often move around bank holidays, so change the date if yours does.</div>
     </form>
+    </div>
   </div>
 
   <section class="tile glass t-col" data-key="joke" style="--tint: var(--t-joke)">
@@ -684,7 +700,7 @@ body.setup .wrap, body.setup .tabbar { visibility: hidden; }
 
 <script>
 "use strict";
-const VERSION = "7.0";
+const VERSION = "8.0";
 const API = "https://hub2.screaminge.co.uk";  // Hub2's own helper on the droplet (petrol and diesel prices)
 const RADIUS_MILES = 2;
 const DAYS = 3;                                  // today and the next two days
@@ -1125,7 +1141,7 @@ function refreshTile(k) {
   else if (k === "shop") shop.render();
   else if (k === "bday") renderBirthdays();
   else if (k === "appt") renderAppts();
-  else if (k === "bins") renderBins();
+  else if (k === "bins") { renderBins(); loadBinAuto(); }
   else if (k === "joke") loadJoke();
   else if (k === "surf") loadSurf();
 }
@@ -2199,7 +2215,7 @@ renderJokeSeg();
 $("jokeAgain").addEventListener("click", () => loadJoke(true));
 
 /* ---------- bins (kept on this phone) ---------- */
-const BIN_COLOURS = { Black: "#2B2F36", Grey: "#8A929C", Blue: "#2F7BEA", Green: "#3BAA4A", Brown: "#8B5A2B", Purple: "#8E5BD9", Red: "#E0383E", Yellow: "#F2C230", White: "#F4F4F4" };
+const BIN_COLOURS = { Black: "#2B2F36", Grey: "#8A929C", Blue: "#2F7BEA", Green: "#3BAA4A", Brown: "#8B5A2B", Burgundy: "#7A1F3D", Purple: "#8E5BD9", Red: "#E0383E", Yellow: "#F2C230", White: "#F4F4F4" };
 function cleanBins(a) {
   return (Array.isArray(a) ? a : []).filter((b) => b && BIN_COLOURS[b.colour] && /^\d{4}-\d{2}-\d{2}$/.test(b.date) && [1, 2, 3, 4].includes(+b.every))
     .map((b) => ({ id: String(b.id || uid()), colour: b.colour, every: +b.every, date: b.date, what: String(b.what || "").trim().slice(0, 40) }));
@@ -2218,41 +2234,117 @@ function binNext(b) {
 function binLabel(b) { return b.colour + (b.what ? " (" + b.what + ")" : ""); }
 function binDots(list) { return el("span", { class: "bindots" }, list.map((b) => el("span", { class: "bindot", style: "--c: " + BIN_COLOURS[b.colour] }))); }
 function joinNames(names) { return names.length < 2 ? names.join("") : names.slice(0, -1).join(", ") + " and " + names[names.length - 1]; }
-function renderBinTile() {
-  const s = SEC.bins, today = startOfToday();
-  const due = bins.map((b) => ({ b, d: binNext(b) })).sort((x, y) => x.d - y.d || x.b.colour.localeCompare(y.b.colour));
-  if (!due.length) {
-    s.classList.remove("alert-amber", "alert-red"); s.style.setProperty("--tint", "var(--t-bins)");
-    $("binsNext").replaceChildren(el("span", { class: "wh", text: "Add your bins and this shows which go out next" }));
-    $("binsThen").hidden = true;
-    return;
+/* Automatic dates: councils whose bin feed Hub2's helper can read (by local authority name from postcodes.io) */
+const BIN_COUNCILS = { "North Lincolnshire": "north-lincolnshire" };
+let binAuto = lsGet("binsAuto", null);   // { council, councilName, uprn, colours: { type: colour }, data: { checkedAt, collections }, fetchedAt, error }
+if (binAuto && (!binAuto.council || !/^\d{6,13}$/.test(binAuto.uprn || ""))) binAuto = null;
+function saveBinAuto() { lsSet("binsAuto", binAuto); }
+function guessBinColour(type) {
+  const t = String(type).toLowerCase();
+  if (/garden|green waste/.test(t)) return "Brown";
+  if (/plastic|card|paper|glass|can|recycl/.test(t)) return "Burgundy";
+  if (/food/.test(t)) return "Green";
+  if (/residual|general|refuse|rubbish|domestic|waste/.test(t)) return "Black";
+  return "Grey";
+}
+let binAutoBusy = false;
+async function loadBinAuto(force) {
+  if (!binAuto || binAutoBusy) return;
+  if (!force && binAuto.fetchedAt && Date.now() - binAuto.fetchedAt < 6 * 3600000 && binAuto.data) return;
+  binAutoBusy = true;
+  try {
+    const d = await getJSON(API + "/api/bins?council=" + encodeURIComponent(binAuto.council) + "&uprn=" + encodeURIComponent(binAuto.uprn));
+    if (!binAuto) return;
+    if (d.status === "ok") {
+      binAuto.data = { checkedAt: d.checkedAt, collections: d.collections || [] };
+      binAuto.fetchedAt = Date.now(); binAuto.error = "";
+      binAuto.colours = binAuto.colours || {};
+      binAuto.data.collections.forEach((c) => { if (!binAuto.colours[c.type]) binAuto.colours[c.type] = guessBinColour(c.type); });
+    } else binAuto.error = d.message || "The council's bin service isn't answering right now.";
+  } catch (e) {
+    if (binAuto) binAuto.error = e && e.status === 400 ? "The council didn't recognise that UPRN. Check it at findmyaddress.co.uk." : "Couldn't reach the bin date service just now.";
+  } finally {
+    binAutoBusy = false;
+    if (binAuto) saveBinAuto();
+    renderBins();
   }
-  const first = due[0].d, n = daysFrom(today, first);
-  const now = due.filter((x) => +x.d === +first);
+}
+/* every collection in the next 8 weeks: { date, colour, label, bh } */
+function binEvents() {
+  const today = startOfToday(), until = addDays(today, 56), out = [];
+  if (binAuto) {
+    ((binAuto.data && binAuto.data.collections) || []).forEach((c) => {
+      const d = fromKey(c.date);
+      if (d >= today) out.push({ date: d, colour: (binAuto.colours || {})[c.type] || guessBinColour(c.type), label: c.type, bh: c.bankHoliday || c.bankHolidayWeek });
+    });
+  } else {
+    bins.forEach((b) => { for (let d = binNext(b); d <= until; d = addDays(d, b.every * 7)) out.push({ date: d, colour: b.colour, label: b.what }); });
+  }
+  return out.sort((x, y) => x.date - y.date || x.colour.localeCompare(y.colour));
+}
+function uniq(a) { return a.filter((x, i) => a.indexOf(x) === i); }
+function binDotsC(colours) { return el("span", { class: "bindots" }, colours.map((c) => el("span", { class: "bindot", style: "--c: " + (BIN_COLOURS[c] || "#888") }))); }
+function renderBinTile() {
+  const s = SEC.bins, today = startOfToday(), ev = binEvents();
+  const plain = (text) => {
+    s.classList.remove("alert-amber", "alert-red"); s.style.setProperty("--tint", "var(--t-bins)");
+    $("binsNext").replaceChildren(el("span", { class: "wh", text })); $("binsThen").hidden = true;
+  };
+  if (!ev.length) {
+    if (binAuto) return plain(binAuto.error || (binAuto.data ? "No collections in the next 8 weeks" : "Getting your bin dates…"));
+    return plain("Add your bins and this shows which go out next");
+  }
+  const first = ev[0].date, n = daysFrom(today, first);
+  const now = ev.filter((x) => +x.date === +first), colours = uniq(now.map((x) => x.colour));
   const state = n === 0 ? "red" : n === 1 ? "amber" : "";
   s.classList.toggle("alert-amber", state === "amber");
   s.classList.toggle("alert-red", state === "red");
   s.style.setProperty("--tint", state === "red" ? "var(--red)" : state === "amber" ? "var(--amber)" : "var(--t-bins)");
-  const names = joinNames(now.map((x) => x.b.colour)) + (now.length === 1 ? " bin" : " bins");
-  const whats = now.map((x) => x.b.what).filter(Boolean).join(", ");
+  const whats = uniq(now.map((x) => x.label).filter(Boolean)).join(", ") + (now.some((x) => x.bh) ? " · bank holiday week" : "");
   $("binsNext").replaceChildren(
-    el("span", { class: "w" }, [binDots(now.map((x) => x.b)), names]),
+    el("span", { class: "w" }, [binDotsC(colours), joinNames(colours) + (colours.length === 1 ? " bin" : " bins")]),
     el("span", { class: "when", text: n === 0 ? "Today. Out first thing if they're not already" : n === 1 ? "Tomorrow. Put them out tonight" : relDay(first, n) }),
     whats ? el("span", { class: "wh", text: whats }) : null,
   );
-  /* the collection after that: each bin's next date after the first one (a weekly bin can come round again) */
-  const after = due.map((x) => ({ b: x.b, d: +x.d === +first ? addDays(x.d, x.b.every * 7) : x.d })).sort((x, y) => x.d - y.d || x.b.colour.localeCompare(y.b.colour));
-  const nxt = after[0];
-  $("binsThen").hidden = !nxt;
-  if (nxt) {
-    const d2 = nxt.d, same = after.filter((x) => +x.d === +d2).map((x) => x.b.colour);
-    $("binsThen").textContent = "Then " + joinNames(same) + ", " + relDay(d2, daysFrom(today, d2)).replace(/^(Today|Tomorrow)$/, (m) => m.toLowerCase());
+  const nx = ev.find((x) => +x.date !== +first);
+  $("binsThen").hidden = !nx;
+  if (nx) {
+    const same = uniq(ev.filter((x) => +x.date === +nx.date).map((x) => x.colour));
+    $("binsThen").textContent = "Then " + joinNames(same) + ", " + relDay(nx.date, daysFrom(today, nx.date)).replace(/^(Today|Tomorrow)$/, (m) => m.toLowerCase());
   }
+}
+function renderBinAutoDetail() {
+  const a = binAuto, today = startOfToday(), ev = binEvents();
+  const dates = uniq(ev.map((x) => +x.date)).slice(0, 6);
+  const rows = dates.length ? dates.map((t) => {
+    const items = ev.filter((x) => +x.date === t), d = new Date(t), n = daysFrom(today, d), st = n === 0 ? "red" : n === 1 ? "amber" : "";
+    const cs = uniq(items.map((x) => x.colour));
+    return el("li", null, el("span", { class: "main" }, [
+      el("span", { class: "title" }, [binDotsC(cs), joinNames(cs)]),
+      el("span", { class: "meta" }, [st ? el("span", { class: "dot " + st }) : null, relDay(d, n) + (n > 1 && n < 7 ? " " + d.getDate() + " " + MON[d.getMonth()] : "") + " · " + uniq(items.map((x) => x.label)).join(", ") + (items.some((x) => x.bh) ? " · bank holiday week" : "")]),
+    ]));
+  }) : [el("li", null, el("span", { class: "empty", text: a.data ? "No collections in the next 8 weeks." : "Getting your bin dates…" }))];
+  const types = Object.keys(a.colours || {});
+  const colourRows = types.map((t) => el("label", { class: "lbl" }, [t, el("select", { class: "field", onchange: (e) => { a.colours[t] = e.target.value; saveBinAuto(); renderBins(); } },
+    Object.keys(BIN_COLOURS).map((c) => el("option", { value: c, text: c, selected: a.colours[t] === c })))]));
+  fill("binsAuto", [
+    el("ul", { class: "rows" }, rows),
+    a.error ? el("div", { class: "err", style: "margin-top:8px", text: a.error + (a.data ? " Showing the last dates it found." : "") }) : null,
+    el("div", { class: "foot", text: "Dates from " + a.councilName + " Council" + (a.data ? ", checked " + ago(a.data.checkedAt) : "") + ". They include bank holiday changes." }),
+    types.length ? el("div", { class: "form" }, [el("h4", { text: "Bin colours" }), el("div", { class: "hint", style: "margin:0", text: "The council names each bin but not its colour, so set them once here." }), el("div", { class: "two" }, colourRows)]) : null,
+    el("div", { class: "tilefoot", style: "justify-content:flex-start" }, el("button", { type: "button", onclick: () => {
+      const was = binAuto; binAuto = null; lsSet("binsAuto", null); renderBins();
+      toast("Stopped using automatic bin dates.", () => { binAuto = was; saveBinAuto(); renderBins(); });
+    } }, [icon("minus"), "Stop using automatic dates"])),
+  ]);
 }
 function renderBins() {
   renderBinTile();
+  $("binsAuto").hidden = !binAuto;
+  $("binsManual").hidden = !!binAuto;
+  if (binAuto) return renderBinAutoDetail();
   $("binsDate").min = keyOf(addDays(startOfToday(), -28));
-  if (!bins.length) return $("binsList").replaceChildren(el("li", null, el("span", { class: "empty", text: "No bins yet. Add each of yours below." })));
+  if (!bins.length) return $("binsList").replaceChildren(el("li", null, el("span", { class: "empty", text: "Or add each of your bins yourself below." })));
   const today = startOfToday();
   $("binsList").replaceChildren(...bins.map((b) => ({ b, d: binNext(b) })).sort((x, y) => x.d - y.d).map(({ b, d }) => {
     const n = daysFrom(today, d), st = n === 0 ? "red" : n === 1 ? "amber" : "";
@@ -2266,6 +2358,37 @@ function renderBins() {
     ]);
   }));
 }
+let binLookup = null;   // { council, councilName } once a postcode checks out
+$("binsLookup").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const pc = $("binsPostcode").value.trim();
+  const say = (t) => { $("binsLookupMsg").textContent = t; };
+  $("binsUprnBox").hidden = true; binLookup = null;
+  if (!POSTCODE.test(pc)) return say("Type your full postcode, like SW1A 1AA.");
+  say("Checking…");
+  try {
+    const r = (await getJSON("https://api.postcodes.io/postcodes/" + encodeURIComponent(pc))).result;
+    const district = r && r.admin_district;
+    if (BIN_COUNCILS[district]) {
+      binLookup = { council: BIN_COUNCILS[district], councilName: district };
+      say(district + " is covered. Now your UPRN:");
+      $("binsUprnBox").hidden = false;
+    } else say("Automatic dates aren't available for " + (district || "that area") + " yet. Add your bins yourself below.");
+  } catch (err) {
+    say(err.status === 404 ? "That postcode wasn't found." : "Couldn't check just now. Try again in a moment.");
+  }
+});
+$("binsUprnSave").addEventListener("click", () => {
+  const u = $("binsUprn").value.replace(/\s+/g, "");
+  if (!binLookup) return;
+  if (!/^\d{6,13}$/.test(u)) { $("binsLookupMsg").textContent = "A UPRN is just numbers, usually 12 of them."; return; }
+  binAuto = { council: binLookup.council, councilName: binLookup.councilName, uprn: u, colours: {}, data: null, fetchedAt: 0, error: "" };
+  saveBinAuto();
+  $("binsUprnBox").hidden = true; $("binsLookupMsg").textContent = ""; $("binsPostcode").value = ""; $("binsUprn").value = "";
+  document.activeElement && document.activeElement.blur && document.activeElement.blur();
+  renderBins();
+  loadBinAuto(true);
+});
 function binFormMode(b) {
   binEditing = b ? b.id : null;
   $("binsTitle").textContent = b ? "Change the " + b.colour + " bin" : "Add a bin";
@@ -2341,7 +2464,7 @@ async function loadPlaceTiles() {
   inFlight++; renderUpdated();
   try { await loadPlaceData(); } finally { inFlight--; lastDone = Date.now(); renderUpdated(); }
 }
-function renderLocal() { todo.render(); shop.render(); renderBirthdays(); renderAppts(); renderBins(); if (has("joke")) loadJoke(); }
+function renderLocal() { todo.render(); shop.render(); renderBirthdays(); renderAppts(); renderBins(); if (has("bins")) loadBinAuto(); if (has("joke")) loadJoke(); }
 async function loadAll() {
   lastLoad = Date.now();
   renderHeader();

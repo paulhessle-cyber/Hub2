@@ -1,8 +1,10 @@
 "use strict";
 /*
   Hub2 helper, the small server behind the family Hub (Hub2).
-  It does one job the phone can't do on its own: petrol and diesel prices near a place,
-  from the GOV.UK Fuel Finder scheme, which needs a secret key.
+  It does two jobs the phone can't do on its own:
+  - petrol and diesel prices near a place, from the GOV.UK Fuel Finder scheme, which needs a secret key;
+  - bin collection dates for an address, from councils whose bin feeds only answer their own website
+    (North Lincolnshire so far). Each address is asked about at most every 6 hours.
 
   It's separate from the Hub helper: its own service, web address, folder and copy of the keys.
   Fuel prices are public data, so there's no sign-in. It only answers web pages from
@@ -18,7 +20,7 @@ const http = require("http");
 const https = require("https");
 const { URL } = require("url");
 
-const VERSION = "1.0";
+const VERSION = "1.1";
 const PORT = parseInt(process.env.PORT || "8760", 10);
 const HOST = process.env.HOST || "127.0.0.1";
 const ALLOWED_ORIGINS = String(process.env.ALLOWED_ORIGINS || "https://paulhessle-cyber.github.io")
@@ -231,6 +233,49 @@ function fuelNear(lat, lon, miles) {
   return out;
 }
 
+/* ---------- bin collection dates ---------- */
+/* One entry per council: how to get the next collections for a UPRN, as [{ date: "YYYY-MM-DD", type, container, bankHoliday, bankHolidayWeek }]. */
+const COUNCILS = {
+  "north-lincolnshire": {
+    name: "North Lincolnshire",
+    fetch: async function (uprn) {
+      const r = await request((process.env.NORTHLINCS_BASE || "https://m.northlincs.gov.uk") + "/bin_collections?no_collections=20&uprn=" + uprn, {
+        headers: { Origin: "https://www.northlincs.gov.uk", Referer: "https://www.northlincs.gov.uk/", "User-Agent": "Mozilla/5.0 (hub2-helper; personal bin reminder)" },
+        timeout: 20000,
+      });
+      if (r.status !== 200) throw new Error("North Lincolnshire answered " + r.status);
+      let d = r.json;
+      if (!d) { try { d = JSON.parse(String(r.text || "").replace(/^\uFEFF/, "")); } catch (e) { d = null; } }
+      const list = d && Array.isArray(d.Collections) ? d.Collections : null;
+      if (!list) throw new Error("North Lincolnshire's answer wasn't a list of collections");
+      return list.map(function (c) {
+        const type = str(String(c.RoundType || "").replace(/^Domestic\s*-\s*/i, ""), 60) || str(c.BinCodeDescription, 60) || str(c.ContainerDescription, 60);
+        return {
+          date: str(c.CollectionDate, 10), type: type, container: str(c.ContainerDescription, 80),
+          bankHoliday: String(c.IsEnglishBankHoliday) === "Yes", bankHolidayWeek: String(c.IsEnglishBankHolidayWeek) === "Yes",
+        };
+      }).filter(function (c) { return /^\d{4}-\d{2}-\d{2}$/.test(c.date) && c.type && !/textile/i.test(c.type); });
+    },
+  },
+};
+const binCache = new Map();          // council:uprn -> { at, collections }
+const BIN_EVERY = 6 * 3600 * 1000;
+async function binsFor(council, uprn) {
+  const key = council + ":" + uprn, hit = binCache.get(key);
+  if (hit && Date.now() - hit.at < BIN_EVERY) return hit;
+  try {
+    const collections = await COUNCILS[council].fetch(uprn);
+    const entry = { at: Date.now(), collections: collections };
+    if (binCache.size > 1000) binCache.clear();
+    binCache.set(key, entry);
+    return entry;
+  } catch (e) {
+    log("Bins (" + council + "):", e.message);
+    if (hit) return Object.assign({ stale: true }, hit);   // keep answering with the last good dates
+    throw e;
+  }
+}
+
 /* ---------- web server ---------- */
 function corsHeaders(req) {
   const origin = String(req.headers.origin || "").replace(/\/+$/, "");
@@ -290,6 +335,18 @@ async function handle(req, res) {
     });
   }
 
+  if (p === "/api/bins") {
+    const council = String(u.searchParams.get("council") || ""), uprn = String(u.searchParams.get("uprn") || "");
+    if (!COUNCILS[council]) return json(req, res, 400, { error: "council", councils: Object.keys(COUNCILS) });
+    if (!/^\d{6,13}$/.test(uprn)) return json(req, res, 400, { error: "uprn" });
+    try {
+      const b = await binsFor(council, uprn);
+      return json(req, res, 200, { status: "ok", council: COUNCILS[council].name, checkedAt: b.at, stale: !!b.stale, collections: b.collections });
+    } catch (e) {
+      return json(req, res, 200, { status: "error", message: "The council's bin service isn't answering right now." });
+    }
+  }
+
   return json(req, res, 404, { error: "not_found" });
 }
 
@@ -313,4 +370,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { stationFrom, priceFrom, fuelNear, milesBetween, refreshFuel, fuel, handle, GRADES };
+module.exports = { stationFrom, priceFrom, fuelNear, milesBetween, refreshFuel, fuel, handle, GRADES, COUNCILS, binCache };
